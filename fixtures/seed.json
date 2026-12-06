@@ -40,7 +40,8 @@
       "cooling_lane": 0,
       "lock_token": null,
       "lock_owner": null,
-      "lock_expires_at": null
+      "lock_expires_at": null,
+      "furnace_lane": "一号线"
     },
     {
       "id": 2,
@@ -51,7 +52,8 @@
       "cooling_lane": 1,
       "lock_token": null,
       "lock_owner": null,
-      "lock_expires_at": null
+      "lock_expires_at": null,
+      "furnace_lane": "二号线"
     }
   ],
   "furnace_runs": [

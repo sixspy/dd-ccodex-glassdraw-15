@@ -1,5 +1,5 @@
 (function (global) {
-  const { defineComponent, ref, onMounted, h } = Vue;
+  const { defineComponent, ref, onMounted, watch, h } = Vue;
 
   const FurnaceWizardView = defineComponent({
     name: "FurnaceWizardView",
@@ -17,16 +17,39 @@
       const runs = ref([]);
       const message = ref("");
       const error = ref("");
+      const plates = ref([]);
+      const liftMsg = ref("");
 
       async function loadRuns() {
         const res = await GlassApi.furnace.runs();
         runs.value = res.items || [];
       }
 
+      async function loadPlates() {
+        const res = await GlassApi.furnace.maintPlates();
+        plates.value = res.items || [];
+        return plates.value;
+      }
+
+      async function liftPlate(p) {
+        error.value = "";
+        liftMsg.value = "";
+        try {
+          await GlassApi.furnace.liftPlate(p.id);
+          liftMsg.value = "检修牌 " + p.plate_code + " 已摘";
+          await loadPlates();
+          await validateStep();
+        } catch (e) {
+          error.value = e.message;
+        }
+      }
+
       async function validateStep() {
         error.value = "";
         issues.value = [];
         try {
+          // Keep the hanging-plate panel in sync with whatever the validator sees.
+          await loadPlates();
           const res = await GlassApi.validateWizard(step.value, form.value, null);
           issues.value = res.issues || [];
           return res.ok;
@@ -64,7 +87,23 @@
         }
       }
 
-      onMounted(loadRuns);
+      onMounted(function () {
+        loadRuns();
+        loadPlates();
+      });
+
+      // 选炉线后立即校验挂牌，让牌面在向导上可见，而不是只在提交时才报错。
+      watch(
+        function () { return form.value.furnace_lane; },
+        function () {
+          if (step.value === 1) validateStep();
+        }
+      );
+
+      function issueText(x) {
+        if (typeof x === "string") return x;
+        return x.reason || JSON.stringify(x);
+      }
 
       function fieldBlock() {
         if (step.value === 1) {
@@ -147,9 +186,47 @@
                 "div",
                 { class: "alert error" },
                 issues.value.map(function (x) {
-                  return h("div", {}, x);
+                  return h("div", {}, issueText(x));
                 })
               )
+            : null,
+          liftMsg.value ? h("div", { class: "alert ok" }, liftMsg.value) : null,
+          plates.value.length
+            ? h("div", { class: "card" }, [
+                h("h3", {}, "在挂牌检修"),
+                h(
+                  "table",
+                  { class: "data" },
+                  h("thead", {}, [
+                    h("tr", {}, [
+                      h("th", {}, "牌号"),
+                      h("th", {}, "炉线"),
+                      h("th", {}, "原因"),
+                      h("th", {}, "操作"),
+                    ]),
+                  ]),
+                  h(
+                    "tbody",
+                    {},
+                    plates.value.map(function (p) {
+                      return h("tr", { key: p.id }, [
+                        h("td", {}, p.plate_code),
+                        h("td", {}, p.furnace_lane),
+                        h("td", {}, p.reason),
+                        h(
+                          "td",
+                          {},
+                          h(
+                            "button",
+                            { class: "secondary", onClick: function () { liftPlate(p); } },
+                            "摘牌"
+                          )
+                        ),
+                      ]);
+                    })
+                  )
+                ),
+              ])
             : null,
           h("div", { class: "card" }, fieldBlock()),
           h("div", { class: "toolbar" }, [

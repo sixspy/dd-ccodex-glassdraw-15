@@ -23,7 +23,15 @@
     else body = await resp.text();
     if (!resp.ok) {
       const detail = body && body.detail ? body.detail : body;
-      throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+      let text;
+      if (typeof detail === "string") text = detail;
+      else if (detail && detail.reason) {
+        text = detail.reason;
+        if (detail.plate && detail.plate.reason) {
+          text += "（牌：" + detail.plate.plate_code + "，" + detail.plate.reason + "）";
+        }
+      } else text = JSON.stringify(detail);
+      throw new Error(text);
     }
     return body;
   }
@@ -59,6 +67,13 @@
       },
       closeRun(id) {
         return request("/api/v1/furnace/runs/" + id + "/close", { method: "POST" });
+      },
+      maintPlates(activeOnly) {
+        const q = activeOnly === false ? "?active_only=false" : "";
+        return request("/api/v1/furnace/maint-plates" + q);
+      },
+      liftPlate(id) {
+        return request("/api/v1/furnace/maint-plates/" + id + "/lift", { method: "POST" });
       },
     },
     anneal: {

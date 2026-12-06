@@ -27,6 +27,7 @@ def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 5000")
     return conn
 
 
@@ -46,10 +47,18 @@ def db_session() -> Generator[sqlite3.Connection, None, None]:
 def init_database(force_seed: bool = False) -> None:
     with db_session() as conn:
         conn.executescript(SCHEMA_SQL)
+        _migrate_schema(conn)
         cur = conn.execute("SELECT COUNT(*) AS c FROM users")
         count = int(cur.fetchone()["c"])
         if count == 0 or force_seed:
             _load_seed(conn)
+
+
+def _migrate_schema(conn: sqlite3.Connection) -> None:
+    """Additive migrations for databases created before a column existed."""
+    slot_cols = {row["name"] for row in conn.execute("PRAGMA table_info(kiln_slots)")}
+    if "furnace_lane" not in slot_cols:
+        conn.execute("ALTER TABLE kiln_slots ADD COLUMN furnace_lane TEXT NOT NULL DEFAULT ''")
 
 
 def _load_seed(conn: sqlite3.Connection) -> None:
@@ -96,6 +105,28 @@ def _minimal_seed(conn: sqlite3.Connection) -> None:
         " VALUES (?,?,?,?,?)",
         ("K-A01", "退火段", 120, 0, 0),
     )
+
+
+@contextmanager
+def immediate_transaction() -> Generator[sqlite3.Connection, None, None]:
+    """Serialise a read-check-write sequence with SQLite's write lock.
+
+    BEGIN IMMEDIATE takes the reserved lock before any read, so two callers
+    (e.g. a plate lift and an opening) cannot both observe the pre-change state
+    and then write; whichever gets the lock second sees the first one's commit.
+    """
+    conn = get_connection()
+    conn.isolation_level = None
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield conn
+        except Exception:
+            conn.rollback()
+            raise
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:

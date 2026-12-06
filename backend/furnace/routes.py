@@ -16,6 +16,7 @@ class WizardStepBody(BaseModel):
 
 
 class CreateRunBody(BaseModel):
+    run_code: str | None = Field(default=None, min_length=1, max_length=32)
     furnace_lane: str
     target_celsius: float
     draw_speed_mm_min: float = 12.0
@@ -54,9 +55,36 @@ def wizard_validate(body: WizardStepBody, authorization: str | None = Header(def
 @router.post("/runs")
 def create_run(body: CreateRunBody, authorization: str | None = Header(default=None)) -> dict:
     session = _require_session(authorization)
-    result = furnace_svc.create_run_draft(body.model_dump(), session["user_id"])
+    result = furnace_svc.create_run_draft(
+        body.model_dump(),
+        session["user_id"],
+        actor=session.get("username"),
+        permissions=session.get("permissions", []),
+    )
     if not result.get("ok"):
-        raise HTTPException(status_code=400, detail=result.get("reason") or result.get("cuts"))
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "reason": result.get("reason"),
+                "plate": result.get("plate"),
+                "cuts": result.get("cuts"),
+            },
+        )
+    return result
+
+
+@router.get("/maint-plates")
+def maint_plates(active_only: bool = True, authorization: str | None = Header(default=None)) -> dict:
+    _require_session(authorization)
+    return {"items": furnace_svc.list_maint_plates(active_only)}
+
+
+@router.post("/maint-plates/{plate_id}/lift")
+def lift_plate(plate_id: int, authorization: str | None = Header(default=None)) -> dict:
+    session = _require_session(authorization)
+    result = furnace_svc.lift_maint_plate(plate_id, actor=session.get("username"))
+    if not result.get("ok"):
+        raise HTTPException(status_code=409, detail=result.get("reason"))
     return result
 
 

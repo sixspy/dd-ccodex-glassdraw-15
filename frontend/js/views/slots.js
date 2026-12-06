@@ -69,6 +69,7 @@
                   h("th", {}, "占用"),
                   h("th", {}, "占用率"),
                   h("th", {}, "持有人"),
+                  h("th", {}, "检修牌"),
                 ]),
               ]),
               h(
@@ -81,6 +82,13 @@
                     h("td", {}, s.occupied_count + " / " + s.capacity_tubes),
                     h("td", {}, pct(s) + "%"),
                     h("td", {}, s.lock_owner || "—"),
+                    h(
+                      "td",
+                      {},
+                      s.maint_plate_active
+                        ? h("span", { class: "badge err" }, "牌：" + s.maint_plate_reason)
+                        : "—"
+                    ),
                   ]);
                 })
               )

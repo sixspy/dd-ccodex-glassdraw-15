@@ -27,6 +27,13 @@
                   ["在运机次", d.furnace.active_runs],
                   ["已结批", d.furnace.closed_runs],
                   ["未达线", d.furnace.below_line_runs],
+                  ["在挂牌", (d.furnace.active_maint_plates || []).length],
+                  [
+                    "挂牌炉线",
+                    (d.furnace.active_maint_plates || [])
+                      .map(function (p) { return p.furnace_lane + "(" + p.reason + ")"; })
+                      .join("、") || "—",
+                  ],
                 ]),
                 group("退火曲线", [
                   ["运行段", d.anneal.running_segments],

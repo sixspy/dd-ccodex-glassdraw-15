@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from typing import Any
 
 from backend.db.connection import UTC_FMT, fetch_all, fetch_one, get_connection
+from backend.furnace.lanes import normalize_lane
+from backend.furnace.service import get_run
 from backend.stubs.registry import run_cut_checks
 
 def _utc_now() -> str:
@@ -40,8 +42,26 @@ def list_all_curves(limit: int = 100) -> list[dict[str, Any]]:
 
 
 def upsert_segment(run_id: int, segment_no: int, payload: dict[str, Any]) -> dict[str, Any]:
+    # A segment may only hang off a run that exists in the formal ledger, on a
+    # furnace lane whose 检修牌 is lifted.  Otherwise a rejected opening could
+    # still get its first anneal segment scheduled (退火曲线已排上 M-15 第一段).
+    run = get_run(run_id)
+    if not run:
+        return {"ok": False, "reason": "机次不存在，退火段不得挂靠"}
+    lane = normalize_lane(run["furnace_lane"])
     conn = get_connection()
     try:
+        plate = fetch_one(
+            conn,
+            "SELECT * FROM maint_plates WHERE furnace_lane = ? AND active = 1 LIMIT 1",
+            (lane,),
+        )
+        if plate:
+            return {
+                "ok": False,
+                "reason": "检修牌未摘禁排退火段",
+                "plate": plate,
+            }
         existing = fetch_one(
             conn,
             "SELECT * FROM anneal_curves WHERE run_id = ? AND segment_no = ?",

@@ -50,7 +50,10 @@ def lots(status: str | None = None, authorization: str | None = Header(default=N
 @router.post("/lots")
 def create_lot(body: LotBody, authorization: str | None = Header(default=None)) -> dict:
     _require_session(authorization)
-    return ship_svc.create_ship_lot(body.model_dump())
+    result = ship_svc.create_ship_lot(body.model_dump())
+    if not result.get("ok"):
+        raise HTTPException(status_code=400, detail=result.get("reason"))
+    return result
 
 
 @router.post("/lots/{lot_id}/out-count")

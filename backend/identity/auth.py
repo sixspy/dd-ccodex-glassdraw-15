@@ -29,9 +29,25 @@ def verify_user(username: str, password: str) -> dict[str, Any] | None:
         conn.close()
 
 
+_ROLE_PERMISSIONS = {
+    "operator": ["open_draw_run", "read_runs", "record_peak"],
+    "inspector": ["read_runs", "gauge_read", "ship_stamp"],
+    "admin": ["open_draw_run", "lift_maint_plate", "read_runs", "record_peak"],
+}
+
+
+def permissions_for_role(role: str) -> list[str]:
+    return list(_ROLE_PERMISSIONS.get(role, []))
+
+
 def create_session(user: dict[str, Any]) -> str:
     token = secrets.token_urlsafe(32)
-    _SESSIONS[token] = {"user_id": user["id"], "username": user["username"], "role": user["role"]}
+    _SESSIONS[token] = {
+        "user_id": user["id"],
+        "username": user["username"],
+        "role": user["role"],
+        "permissions": permissions_for_role(user["role"]),
+    }
     return token
 
 

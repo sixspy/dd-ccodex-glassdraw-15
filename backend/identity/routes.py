@@ -3,7 +3,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from backend.identity.auth import create_session, resolve_session, revoke_session, verify_user
+from backend.identity.auth import (
+    create_session,
+    permissions_for_role,
+    resolve_session,
+    revoke_session,
+    verify_user,
+)
 
 router = APIRouter(tags=["identity"])
 
@@ -23,6 +29,7 @@ def login(body: LoginBody) -> dict:
         "token": token,
         "display_name": user["display_name"],
         "role": user["role"],
+        "permissions": permissions_for_role(user["role"]),
     }
 
 

@@ -33,7 +33,10 @@ def run_curves(run_id: int, authorization: str | None = Header(default=None)) ->
 @router.put("/runs/{run_id}/segments")
 def put_segment(run_id: int, body: SegmentBody, authorization: str | None = Header(default=None)) -> dict:
     _require_session(authorization)
-    return anneal_svc.upsert_segment(run_id, body.segment_no, body.model_dump())
+    result = anneal_svc.upsert_segment(run_id, body.segment_no, body.model_dump())
+    if not result.get("ok"):
+        raise HTTPException(status_code=400, detail=result.get("reason") or result.get("cuts"))
+    return result
 
 
 @router.post("/runs/{run_id}/segments/{segment_no}/activate")

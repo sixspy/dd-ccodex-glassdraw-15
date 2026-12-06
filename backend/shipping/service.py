@@ -29,7 +29,15 @@ def list_lots(status: str | None = None) -> list[dict[str, Any]]:
 def list_slots() -> list[dict[str, Any]]:
     conn = get_connection()
     try:
-        return fetch_all(conn, "SELECT * FROM kiln_slots ORDER BY slot_code")
+        slots = fetch_all(conn, "SELECT * FROM kiln_slots ORDER BY slot_code")
+        plates = fetch_all(conn, "SELECT * FROM maint_plates WHERE active = 1 ORDER BY id")
+        by_lane = {p["furnace_lane"]: p for p in plates}
+        for slot in slots:
+            plate = by_lane.get(slot.get("furnace_lane") or "")
+            slot["maint_plate_active"] = 1 if plate else 0
+            slot["maint_plate_code"] = plate["plate_code"] if plate else None
+            slot["maint_plate_reason"] = plate["reason"] if plate else None
+        return slots
     finally:
         conn.close()
 
@@ -51,6 +59,9 @@ def occupy_slot(slot_id: int, delta: int) -> dict[str, Any]:
 
 
 def create_ship_lot(payload: dict[str, Any]) -> dict[str, Any]:
+    run_id = payload.get("run_id")
+    if run_id is not None and not _run_exists(int(run_id)):
+        return {"ok": False, "reason": "机次不存在，出窑批次不得挂靠"}
     conn = get_connection()
     try:
         code = payload.get("lot_code") or _next_lot_code(conn)
@@ -220,6 +231,15 @@ def shipping_dashboard() -> dict[str, Any]:
             "in_kiln_lots": in_kiln["c"] if in_kiln else 0,
             "slots": slots,
         }
+    finally:
+        conn.close()
+
+
+def _run_exists(run_id: int) -> bool:
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT 1 FROM furnace_runs WHERE id = ?", (run_id,)).fetchone()
+        return row is not None
     finally:
         conn.close()
 

@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS wall_gauges (
 CREATE TABLE IF NOT EXISTS kiln_slots (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slot_code TEXT NOT NULL UNIQUE,
+    furnace_lane TEXT NOT NULL DEFAULT '',
     zone TEXT NOT NULL,
     capacity_tubes INTEGER NOT NULL DEFAULT 120,
     occupied_count INTEGER NOT NULL DEFAULT 0,
@@ -116,6 +117,17 @@ CREATE TABLE IF NOT EXISTS mutex_events (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS chronicle_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type TEXT NOT NULL,
+    actor TEXT,
+    furnace_lane TEXT,
+    run_code TEXT,
+    plate_code TEXT,
+    detail_json TEXT,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS shadow_holds (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     lot_id INTEGER NOT NULL,
@@ -138,4 +150,5 @@ TABLE_NAMES = [
     "maint_plates",
     "mutex_events",
     "shadow_holds",
+    "chronicle_events",
 ]
